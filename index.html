@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Undercover Liquid Glass</title>
+  <meta name="description" content="Jeu Undercover avec look glassmorphism et animations, prêt à être hébergé." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <div class="pill">✦ UNDERCOVER GLASS</div>
+        <h1><span class="shine">Joue à Undercover</span><br>avec un vrai skin de soirée.</h1>
+        <p class="subtitle">Distribution secrète, interface ultra clean, mots plus marqués, et révélation sans afficher si tu es civil ou undercover pendant la phase de découverte.</p>
+      </div>
+      <div class="topbar-actions">
+        <span id="phaseBadge" class="badge">Préparation</span>
+        <button id="resetBtn" class="btn btn-secondary hidden" type="button">Recommencer</button>
+      </div>
+    </header>
+
+    <main id="app"></main>
+  </div>
+
+  <template id="setupTemplate">
+    <section class="grid two-cols">
+      <article class="card">
+        <div class="card-head">
+          <h2>Joueurs</h2>
+          <p>Ajoute les pseudos et lance la distribution. 4 à 10 joueurs, c'est là que ça marche le mieux.</p>
+        </div>
+        <div id="playersList" class="stack"></div>
+        <div class="row wrap top-gap">
+          <button id="addPlayerBtn" class="btn btn-secondary" type="button">＋ Ajouter un joueur</button>
+          <button id="shufflePlayersBtn" class="btn btn-secondary" type="button">⇄ Mélanger l'ordre</button>
+        </div>
+      </article>
+
+      <div class="stack-lg">
+        <article class="card">
+          <div class="card-head">
+            <h2>Réglages</h2>
+            <p>Choisis l'ambiance de la partie, le nombre d'undercover et active Mr. White si tu veux plus de chaos.</p>
+          </div>
+
+          <div class="top-gap">
+            <label class="label">Ambiance</label>
+            <div id="categoryButtons" class="row wrap"></div>
+          </div>
+
+          <div class="top-gap">
+            <label class="label" for="undercoverCount">Nombre d'undercover</label>
+            <div class="row wrap">
+              <input id="undercoverCount" class="input small" type="number" min="1" value="1" />
+              <div id="undercoverHint" class="subtle-block">Tu peux monter jusqu'à 1 undercover.</div>
+            </div>
+          </div>
+
+          <div class="top-gap switch-box">
+            <div>
+              <strong>Activer Mr. White</strong>
+              <p>Un joueur n'a aucun mot et doit survivre au bluff.</p>
+            </div>
+            <label>
+              <input id="mrWhiteToggle" type="checkbox" />
+              <span class="switch"></span>
+            </label>
+          </div>
+
+          <div class="top-gap">
+            <button id="startGameBtn" class="btn btn-primary btn-full" type="button">Lancer la partie</button>
+          </div>
+        </article>
+
+        <article class="card card-dark">
+          <div class="card-head">
+            <h2>Banques de mots</h2>
+            <p>Trois vibes vraiment séparées au lieu de trois noms qui se ressemblent.</p>
+          </div>
+          <ul class="rules-list top-gap">
+            <li><strong>Classique</strong> — objets, lieux, bouffe, trucs universels.</li>
+            <li><strong>Pop culture</strong> — anime, films, jeux, internet grand public.</li>
+            <li><strong>Trash internet</strong> — jargon, memes, refs de timeline, street talk.</li>
+          </ul>
+          <div class="subtle-block">La révélation du mot ne montre plus "civil" ou "undercover" pendant la phase secrète.</div>
+        </article>
+      </div>
+    </section>
+  </template>
+
+  <template id="revealTemplate">
+    <section class="grid reveal-grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>Distribution secrète</h2>
+          <p>Passe l'écran à <strong id="revealPlayerName"></strong>. Personne d'autre ne doit regarder.</p>
+        </div>
+
+        <div class="progress-box top-gap">
+          <div class="progress-top">
+            <span>Progression</span>
+            <span id="progressText">0/0</span>
+          </div>
+          <div class="progress-bar"><div id="progressFill"></div></div>
+        </div>
+
+        <div class="focus-box top-gap">
+          <div class="small-note">Joueur actuel</div>
+          <strong id="focusPlayerName" class="focus-name">Joueur</strong>
+          <p>Quand il est prêt, il ouvre sa carte puis referme avant de passer l'écran.</p>
+        </div>
+
+        <div class="top-gap">
+          <button id="toggleRevealBtn" class="btn btn-primary btn-full" type="button">Voir ma carte</button>
+        </div>
+      </article>
+
+      <article class="card center-card orb">
+        <div id="roleClosed" class="center-content">
+          <div class="emoji-big">👁️</div>
+          <div class="reveal-kicker">carte masquée</div>
+          <h2 class="reveal-title">Prêt à découvrir ton secret ?</h2>
+          <p class="reveal-help">Appuie sur le bouton uniquement quand l'écran est bien caché des autres joueurs.</p>
+        </div>
+
+        <div id="roleOpened" class="center-content hidden">
+          <div id="revealIcon" class="emoji-big">🔒</div>
+          <div id="revealKicker" class="reveal-kicker">mot secret</div>
+          <h2 id="roleWord" class="reveal-title role-word">Mot</h2>
+          <p id="roleDescription" class="reveal-help">Mémorise ce que tu vois puis referme la carte.</p>
+          <div class="divider"></div>
+          <button id="nextRevealBtn" class="btn btn-secondary" type="button">J'ai vu, joueur suivant</button>
+        </div>
+      </article>
+    </section>
+  </template>
+
+  <template id="playTemplate">
+    <section class="grid two-cols">
+      <div class="stack-lg">
+        <article class="card">
+          <div class="card-head">
+            <h2>Table des joueurs</h2>
+            <p>Touche un joueur pour le sortir ou le remettre dans la partie.</p>
+          </div>
+
+          <div class="top-gap">
+            <div class="section-title">En jeu (<span id="aliveCount">0</span>)</div>
+            <div id="alivePlayers" class="players-grid"></div>
+          </div>
+
+          <div class="top-gap">
+            <div class="section-title">Éliminés (<span id="deadCount">0</span>)</div>
+            <div id="deadPlayers" class="players-grid"></div>
+          </div>
+        </article>
+
+        <article id="rolesRevealCard" class="card hidden">
+          <div class="card-head">
+            <h2>Révélation finale</h2>
+            <p>Mot des civils : <strong id="civilWordLabel"></strong> · mot des undercover : <strong id="underWordLabel"></strong></p>
+          </div>
+          <div id="rolesList" class="grid top-gap" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));"></div>
+        </article>
+      </div>
+
+      <div class="stack-lg">
+        <article class="card card-dark">
+          <div class="card-head">
+            <h2 id="verdictTitle">La partie continue</h2>
+            <p id="verdictText">Discutez encore un tour ou éliminez un autre suspect.</p>
+          </div>
+
+          <div class="stats-grid top-gap">
+            <div class="stat-box"><span>Civils</span><strong id="aliveCivil">0</strong></div>
+            <div class="stat-box"><span>Undercover</span><strong id="aliveUnder">0</strong></div>
+            <div class="stat-box"><span>Mr. White</span><strong id="aliveWhite">0</strong></div>
+          </div>
+
+          <div class="top-gap">
+            <button id="toggleRolesBtn" class="btn btn-light btn-full" type="button">Révéler tous les rôles</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Résumé de partie</h2>
+            <p><span id="playersTotal">0</span> joueurs · <span id="gameCategory">Classique</span></p>
+          </div>
+
+          <div class="stack top-gap">
+            <div class="tip-box">
+              <strong>Tempo idéal</strong>
+              <p>Un mini indice par personne, puis 30 secondes de débat libre avant le vote.</p>
+            </div>
+            <div class="tip-box">
+              <strong>Anti-triche</strong>
+              <p>Le reveal affiche seulement le mot — pas le rôle — jusqu'à la fin de partie.</p>
+            </div>
+            <div class="tip-box">
+              <strong>Parties sales</strong>
+              <p>Passe à 2 undercover à partir de 6 joueurs pour une table beaucoup plus tendue.</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>
